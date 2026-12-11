@@ -241,7 +241,7 @@ float predicted_step_boundary(const vc::math::vc_eigen_2x2& e) {
     // there is no bowl and no step size converges. An earlier version used
     // vc::math::degenerate_gap_tolerance here -- a bound on the GAP BETWEEN
     // two eigenvalues, borrowed as an absolute floor on one of them. That is
-    // H.5.10's defect verbatim: an absolute tolerance applied to a matrix with
+    // H.5.7's defect verbatim: an absolute tolerance applied to a matrix with
     // no natural scale, so scaling A by 1e-6 leaves the same geometry and the
     // same answer while the guard starts rejecting it. (std::abs() of a
     // positive compile-time constant was also a no-op.)

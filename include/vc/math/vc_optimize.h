@@ -144,9 +144,9 @@ struct gd_config {
     // RELATIVE TO THE GRADIENT NORM AT x0, and this is spelled out rather
     // than left to the reader because an absolute tolerance scaled against
     // the wrong quantity is this tree's recurring defect -- eigen2x2 shipped
-    // it twice in one week (section H.5.10: the asymmetry tolerance and the
-    // degenerate-gap tolerance were both absolute, and both wrong on a bowl
-    // whose entries are large).
+    // it twice in one week (section H.5.7: the asymmetry tolerance and the
+    // degenerate-gap tolerance were both absolute, and both wrong on a
+    // matrix whose entries are far from 1 in size).
     //
     // A quadratic bowl has no natural scale. Scaling A by 1000 scales every
     // gradient by 1000 without changing the geometry or the answer, so a
