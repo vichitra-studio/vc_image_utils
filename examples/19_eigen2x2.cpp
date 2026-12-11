@@ -54,8 +54,9 @@
 // the eigen residual, orthogonality (groups 2, 4) -- and, in group 4 only,
 // values known BY CONSTRUCTION from the fixture, which is why the identity's
 // eigenvalue appears there as a literal 1.0. Group 1's trace fixture is
-// hand-arithmetic on two integers. The only numbers a learner must supply
-// are group 6's, which is the point of group 6.
+// hand-arithmetic on two integers. No number here comes from the learner:
+// group 6, which held the learner's hand-computed examples, was removed on
+// 2026-11-21 (its marker near the end of main, and P3 section H.5.10).
 
 #include <cmath>
 #include <iomanip>
