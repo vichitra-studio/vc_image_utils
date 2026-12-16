@@ -123,6 +123,23 @@ class vc_image_writer {
         return pixels_->as<T>()[meta_.index(x, y, ch)];
     }
 
+    // Typed 2D element READ, for a writer that is only being looked at -- a
+    // solver reading its own in-progress field through a const reference, say.
+    // Same contract as the non-const at(): T must match the buffer's dtype.
+    //
+    // The body spells std::as_const(*pixels_) on purpose. pixels_ is a
+    // unique_ptr, and constness does not propagate through a pointer: in a
+    // const member `pixels_->as<T>()` still reaches a NON-const
+    // vc_pixel_buffer, so it would quietly pick the non-const as() and hand
+    // back a mutable span. It would compile, read correctly, and make this
+    // function's const a lie. Taking a const reference to the pointee first
+    // selects the const as().
+    template <vc_pixel_element_req T>
+    const T& at(image_dim x, image_dim y, channel_count ch) const {
+        assert(pixels_ && "vc_image_writer used after seal() (spent writer)");
+        return std::as_const(*pixels_).as<T>()[meta_.index(x, y, ch)];
+    }
+
     // Scoped pixel access — the PREFERRED accessor for hot loops. Calls
     // f(std::span<T>{...}) and returns nothing, which removes the common
     // accidental-retention path: a span returned BY VALUE invites a caller to

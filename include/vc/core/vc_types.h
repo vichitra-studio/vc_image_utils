@@ -26,7 +26,15 @@ using channel_count = std::uint32_t; // 1=grey 2=greyA 3=RGB 4=RGBA
 // must match vc_pixel_buffer's variant alternative order (vc_pixel_buffer.h)
 // — dtype() casts data_.index() straight to this enum.
 enum class pixel_dtype : std::uint8_t {
-    f32, // normalised [0.0, 1.0]
+    f32, // NOT confined to [0.0, 1.0]: values above 1.0 and negatives (e.g.
+         // after black-level subtraction) are valid. What a buffer holds is
+         // whatever its producer made. Today the 8-bit decode divides by 255
+         // with NO linearisation, so decoded data is gamma-encoded and lands in
+         // [0, 1]; some producers (spectrum and residual visualisations)
+         // normalise to [0, 1] on purpose. Scene-referred linear light is the
+         // direction, not yet the state: it arrives with the colour work.
+         // Clamping belongs at the output writers (the stb writer clamps to
+         // [0, 255] when it converts to 8 bits), not in the type.
     u8,  // [0, 255]
     u16, // [0, 65535]
 };

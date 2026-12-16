@@ -11,6 +11,7 @@
 #include <set>
 #include <span>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 #include "vc/core/vc_error_code.h"
@@ -140,6 +141,52 @@ TEST_CASE("vc_image_writer: at() propagates index()'s range check") {
     CHECK_THROWS_AS(writer.at<vc::buf_f32>(4, 0, 0), vc::vc_exception);
     CHECK_THROWS_AS(writer.at<vc::buf_f32>(0, 2, 0), vc::vc_exception);
     CHECK_THROWS_AS(writer.at<vc::buf_f32>(0, 0, 3), vc::vc_exception);
+}
+
+TEST_CASE("vc_image_writer: a const writer can be READ through at()") {
+    vc::vc_image_writer writer{4, 2, 3, vc::buf_f32{0.0f}};
+    writer.at<vc::buf_f32>(3, 1, 2) = 7.5f;
+    writer.at<vc::buf_f32>(0, 0, 0) = -1.25f;
+
+    const vc::vc_image_writer& reader = writer;
+
+    // The const overload hands back a const reference. This pins the
+    // SIGNATURE, which is what a caller holding a const writer depends on: it
+    // cannot be used to write. (It cannot tell the body's `as_const(*pixels_)`
+    // from a bare `pixels_->as<T>()` -- the latter is a non-const span whose
+    // element converts to the same const T& -- so that choice is documented in
+    // the header rather than testable here.)
+    static_assert(std::is_same_v<decltype(reader.at<vc::buf_f32>(0, 0, 0)),
+                                 const vc::buf_f32&>);
+    static_assert(std::is_same_v<decltype(writer.at<vc::buf_f32>(0, 0, 0)),
+                                 vc::buf_f32&>);
+
+    CHECK(reader.at<vc::buf_f32>(3, 1, 2) == 7.5f);
+    CHECK(reader.at<vc::buf_f32>(0, 0, 0) == -1.25f);
+    CHECK(reader.at<vc::buf_f32>(1, 1, 1) == 0.0f);
+
+    // Same storage as the non-const read, not a copy: a later write shows.
+    writer.at<vc::buf_f32>(1, 1, 1) = 3.0f;
+    CHECK(reader.at<vc::buf_f32>(1, 1, 1) == 3.0f);
+    CHECK(&reader.at<vc::buf_f32>(1, 1, 1) == &writer.at<vc::buf_f32>(1, 1, 1));
+}
+
+TEST_CASE("vc_image_writer: the const at() throws on a dtype mismatch and on "
+          "an out-of-range coordinate, like the non-const one") {
+    const vc::vc_image_writer writer{4, 2, 3, vc::buf_f32{0.0f}};
+
+    // dtype: the buffer is f32, so asking for u8 must fail through as<T>().
+    try {
+        (void)writer.at<vc::buf_u8>(0, 0, 0);
+        FAIL("const at() should have thrown on a dtype mismatch");
+    } catch (const vc::vc_exception& e) {
+        CHECK(e.code() == vc::vc_error_code::invalid_argument);
+    }
+
+    CHECK_NOTHROW((void)writer.at<vc::buf_f32>(3, 1, 2));
+    CHECK_THROWS_AS((void)writer.at<vc::buf_f32>(4, 0, 0), vc::vc_exception);
+    CHECK_THROWS_AS((void)writer.at<vc::buf_f32>(0, 2, 0), vc::vc_exception);
+    CHECK_THROWS_AS((void)writer.at<vc::buf_f32>(0, 0, 3), vc::vc_exception);
 }
 
 TEST_CASE(

@@ -215,7 +215,7 @@ std::vector<vc_image> get_image_planes(const vc_image& f_input) {
 // plus the caller's own. Hoist pixels()->as<buf_f32>() and index the span
 // directly. Measure first; the suite is the net.
 [[nodiscard]] vc::buf_f32
-neighbour_sum(vc_image_writer& p, image_dim x, image_dim y) {
+neighbour_sum(const vc_image_writer& p, image_dim x, image_dim y) {
     return p.at<vc::buf_f32>((x + 1) % p.width(), y, 0) +
            p.at<vc::buf_f32>((x - 1 + p.width()) % p.width(), y, 0) +
            p.at<vc::buf_f32>(x, (y + 1) % p.height(), 0) +
@@ -230,6 +230,12 @@ neighbour_sum(vc_image_writer& p, image_dim x, image_dim y) {
 //     jacobi         distinct buffers  -> every read is the previous sweep's
 //     gauss_seidel   the same buffer   -> left and up are already this sweep's
 //
+// In the gauss_seidel case `src` (const) and `dst` (non-const) are two
+// references to ONE object. That is legal -- constness on a reference restricts
+// what is done THROUGH it, not what the object is -- and it is exactly the
+// intended semantics: a read through src sees every write already made through
+// dst, which is what makes the left and up neighbours "this sweep's".
+//
 // red_black DOES NOT COME THROUGH HERE. It needs a parity-filtered pixel set
 // rather than a full raster pass, so it has its own loop below -- and it takes
 // ONE writer, not two, because the obvious two-buffer version of red-black is
@@ -239,12 +245,9 @@ neighbour_sum(vc_image_writer& p, image_dim x, image_dim y) {
 // version passed the outer loop's `ch` here, which throws for ch > 0 because
 // the plane has one channel -- invisible at one channel, which is the bug class
 // conv_theorem shipped.
-// src is taken by NON-const reference although nothing is written through it:
-// vc_image_writer::at() has no const overload, so a const reference cannot read
-// a pixel. Adding one is a library change and is logged in
-// docs/follow_up_p4.txt rather than made here.
+// src is const because nothing is written through it; all writes go to dst.
 void do_poisson_sweep(const vc_image& f_plane,
-                      vc_image_writer& src,
+                      const vc_image_writer& src,
                       vc_image_writer& dst) {
     const auto w = f_plane.width();
     const auto h = f_plane.height();
@@ -286,10 +289,9 @@ void do_red_black_sweep(const vc_image& f_plane, vc_image_writer& src) {
 //
 // Accumulated in double for the same reason require_zero_mean is: an f32 sum
 // over many samples loses precision exactly where this needs it.
-double
-relative_residual(const vc_image& f_plane,
-                  vc_image_writer& phi, // non-const: see do_poisson_sweep
-                  double f_rms) {
+double relative_residual(const vc_image& f_plane,
+                         const vc_image_writer& phi,
+                         double f_rms) {
     const auto w = f_plane.width();
     const auto h = f_plane.height();
     double ssq = 0.0;
@@ -393,17 +395,23 @@ vc::vc_image poisson_fft(const vc::vc_image& f_input) {
     // wraparound IS the problem, and padding would change which wave each bin
     // denotes and so every scale below.
     //
-    // The count is formed in element_count, not by multiplying two uint32s:
-    // vc_grid2d.h prefers the span overload precisely so a count cannot be
-    // supplied wrongly, and a 32-bit product overflows at 65536 square.
-    const vc::math::grid2d extent = vc::math::grid2d::checked(
-        static_cast<vc::element_count>(f_input.width()) * f_input.height(),
-        f_input.width(), f_input.height(), "poisson_fft");
+    // The extent is built per channel, below, from that plane's own buffer.
 
     for (vc::channel_count ch = 0; ch < f_input.channels(); ++ch) {
         const vc::vc_image& plane = channels[ch];
         const auto buffer = plane.pixels()->as<vc::buf_f32>();
         const auto count = static_cast<double>(plane.pixel_count());
+
+        // Checked against the REAL buffer: the span overload reads the length
+        // from `buffer` itself, so this fails if the plane's storage and its
+        // width x height ever disagree. Forming a count from width and height
+        // and checking it against those same two numbers (the first version of
+        // this line) can never fail and certifies nothing. It is per channel
+        // because the plane is, and the planes are built identically, so every
+        // iteration yields the same extent; the check costs one comparison.
+        // The extent is only used inside this loop, so nothing outlives it.
+        const vc::math::grid2d extent = vc::math::grid2d::checked(
+            buffer, plane.width(), plane.height(), "poisson_fft");
 
         // NOT an equality against zero. f comes out of a float transform and
         // carries noise -- measured, sum(f) is around 2.4e-06 on an 8x4 field

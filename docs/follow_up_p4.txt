@@ -26,13 +26,14 @@ template <vc_pixel_element_req T, typename F> void with_pixels(F&& f)
 	- getting the buffer as complex signal
 	- cast image writer to vc_image for read ops (poisson)
 	- These ops need to run for vc_image and writer
-	- CONCRETELY: vc_image_writer::at() has NO const overload, so a
-	  `const vc_image_writer&` cannot READ a pixel. poisson_iter's
-	  do_poisson_sweep and relative_residual both take their source by
-	  NON-const reference purely for that reason, which misstates their
-	  intent -- neither writes through it. Adding
+	- DONE: vc_image_writer now has
 	      const T& at(x, y, ch) const
-	  to vc_image_writer fixes it everywhere and is a two-line change.
+	  so a `const vc_image_writer&` can READ a pixel. poisson_iter's
+	  do_poisson_sweep (its src) and relative_residual (its phi) take
+	  their source by const reference, which states their intent --
+	  neither writes through it. Pinned in tests/test_vc_image.cpp. The
+	  broader item above (a writer usable as a read source by the op
+	  library) is still open; this closed only the single-pixel read.
 	- We need to have both planar and interleaved buffer support (CPU needs planar, GPU needs interleaved?)
 	- Ability to extract/work ROI from vc_image/writer
 	- std::move(R).seal(): there should be a cleaner way to perform this. Its too big for a syntax. Wrapped in function itself.

@@ -413,10 +413,14 @@ Two concrete, verified tells:
 - **Layout is implicit.** `vc_image` stores `w*h*channels` flat elements; whether that is planar
   (curriculum-mandated) or interleaved (what stb produces) is written down nowhere. Two stages
   disagreeing on this silently corrupt pixels.
-- **A display-referred fossil.** `vc_types.h`'s `pixel_dtype` enum comments the `f32` value as
-  `// normalised [0.0, 1.0]`. Scene-referred Linear Rec.2020 is explicitly *unbounded* (values
-  above 1.0 are the point of HDR). That comment marks an assumption the merge pipeline will
-  break; it is a [LATER] tension, recorded now.
+- **A display-referred fossil, now corrected.** `vc_types.h`'s `pixel_dtype` enum used to comment
+  the `f32` value as `// normalised [0.0, 1.0]`. Scene-referred Linear Rec.2020 is explicitly
+  *unbounded* (values above 1.0 are the point of HDR), so that comment encoded an assumption the
+  merge pipeline would break. The comment now says f32 is unbounded (values above 1.0 and
+  negatives are valid), that today's values are whatever the producer made (the 8-bit decode
+  gives gamma-encoded `v / 255`, with no linearisation), and that clamping belongs at the output
+  writers. Only the comment changed: nothing in the type enforces a range either way, and "is
+  this f32 linear?" is still untagged (axis 5 in the table above).
 - **f16 not present.** The buffer holds f32/u8/u16, not float16 (needed for merged Bayer output).
   Additive when reached.
 
