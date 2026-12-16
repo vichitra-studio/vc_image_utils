@@ -200,6 +200,7 @@ add_executable(vc_image_utils_tests
     tests/test_vc_grid2d.cpp
     tests/test_vc_transform.cpp
     tests/test_vc_edge_policy.cpp
+    tests/test_vc_poisson.cpp
     tests/test_third_party_eigen.cpp
     tests/samples/vc_sample_grayscale_stage.cpp
     tests/samples/vc_sample_mean_brightness_stage.cpp
